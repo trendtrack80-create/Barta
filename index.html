@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barta Chat</title>
+  <style>
+    :root {
+      --primary: #008069;
+      --primary-hover: #016b58;
+      --bg: #0b141a;
+      --surface: #111b21;
+      --surface-alt: #202c33;
+      --border: #222e35;
+      --text: #e9edef;
+      --muted: #8696a0;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container { width: 100%; max-width: 460px; margin: auto 0; }
+    .hidden { display: none !important; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 24px;
+      text-align: center;
+    }
+    .badge {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      margin: 0 auto 16px;
+      background: linear-gradient(135deg, var(--primary), #026859);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+    .notice-box {
+      background: var(--surface-alt);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+      margin-bottom: 20px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      margin-bottom: 10px;
+      transition: background 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); }
+    .error-text { color: var(--danger); font-size: 14px; margin-bottom: 18px; line-height: 1.5; }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--surface-alt);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <!-- 1. Normal Homepage (when ?uid= is not present) -->
+    <section id="home-view" class="card hidden">
+      <div class="badge" aria-hidden="true">B</div>
+      <h1>Barta Chat</h1>
+      <p class="subtitle">
+        Private, end-to-end encrypted messaging. Open a Barta profile link or launch the app to connect.
+      </p>
+      <a class="btn btn-primary" href="barta://user">Open Barta App</a>
+      <a id="home-download-btn" class="btn btn-secondary hidden" href="#">Download Barta App</a>
+    </section>
+
+    <!-- 2. Deep-Link Launch State -->
+    <section id="opening-view" class="card hidden">
+      <div class="spinner"></div>
+      <h1>Opening Barta Chat</h1>
+      <p class="subtitle" style="margin-bottom: 0;">Redirecting to the Barta app...</p>
+    </section>
+
+    <!-- 3. Fallback View (no user data ever fetched/shown) -->
+    <section id="fallback-view" class="card hidden">
+      <div class="badge" aria-hidden="true">B</div>
+      <h1>Barta Chat Profile</h1>
+      <p class="notice-box">
+        Log in or create a Barta Chat account to view this profile and connect
+      </p>
+      <a id="open-app-btn" class="btn btn-primary" href="#">Open in Barta App</a>
+      <a id="fallback-download-btn" class="btn btn-secondary hidden" href="#">Download Barta App</a>
+      <a class="btn btn-secondary" href="/">Back to Home</a>
+    </section>
+
+    <!-- 4. Safe Invalid-Link State -->
+    <section id="invalid-view" class="card hidden">
+      <div class="badge" aria-hidden="true">B</div>
+      <h1>Invalid Profile Link</h1>
+      <p id="invalid-message" class="error-text">
+        This Barta Chat profile link is invalid or missing a user ID.
+      </p>
+      <a class="btn btn-secondary" href="/">Go to Barta Home</a>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const APP_DOWNLOAD_URL = "";
+
+      const homeView = document.getElementById("home-view");
+      const openingView = document.getElementById("opening-view");
+      const fallbackView = document.getElementById("fallback-view");
+      const invalidView = document.getElementById("invalid-view");
+
+      function showOnly(target) {
+        [homeView, openingView, fallbackView, invalidView].forEach((el) => el.classList.add("hidden"));
+        target.classList.remove("hidden");
+      }
+
+      function configureDownloadButtons() {
+        if (!APP_DOWNLOAD_URL) return;
+        ["home-download-btn", "fallback-download-btn"].forEach((id) => {
+          const btn = document.getElementById(id);
+          if (btn) {
+            btn.href = APP_DOWNLOAD_URL;
+            btn.classList.remove("hidden");
+          }
+        });
+      }
+
+      function buildDeepLinks(uid) {
+        const encodedUid = encodeURIComponent(uid);
+        const customSchemeUrl = `barta://user?uid=${encodedUid}`;
+        const fallbackUrl = encodeURIComponent(`https://barta-web.vercel.app/?uid=${encodedUid}&fallback=1`);
+        const androidIntentUrl =
+          `intent://user?uid=${encodedUid}#Intent;scheme=barta;package=com.aistudio.bartachat.m7k3aw;S.browser_fallback_url=${fallbackUrl};end`;
+        return { customSchemeUrl, androidIntentUrl };
+      }
+
+      function init() {
+        configureDownloadButtons();
+
+        const params = new URLSearchParams(window.location.search);
+
+        if (!params.has("uid")) {
+          showOnly(homeView);
+          return;
+        }
+
+        const uid = (params.get("uid") || "").trim();
+        const isValidUid =
+          uid.length >= 3 &&
+          uid.toLowerCase() !== "barta_user" &&
+          /^[A-Za-z0-9_-]{3,128}$/.test(uid);
+
+        if (!isValidUid) {
+          showOnly(invalidView);
+          return;
+        }
+
+        const { customSchemeUrl, androidIntentUrl } = buildDeepLinks(uid);
+        const isAndroid = /Android/i.test(navigator.userAgent);
+        const isFallback = params.get("fallback") === "1";
+
+        const openAppBtn = document.getElementById("open-app-btn");
+        openAppBtn.href = isAndroid ? androidIntentUrl : customSchemeUrl;
+
+        if (isFallback || !isAndroid) {
+          showOnly(fallbackView);
+          return;
+        }
+
+        const attemptKey = `barta_dl_attempted_${uid}`;
+        if (sessionStorage.getItem(attemptKey)) {
+          showOnly(fallbackView);
+          return;
+        }
+        sessionStorage.setItem(attemptKey, "1");
+
+        showOnly(openingView);
+
+        const fallbackTimer = window.setTimeout(() => {
+          if (!document.hidden) {
+            showOnly(fallbackView);
+          }
+        }, 1400);
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) {
+            window.clearTimeout(fallbackTimer);
+          }
+        });
+
+        window.location.replace(androidIntentUrl);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
